@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BINTANG AI | Neural Web Agent</title>
+
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollToPlugin.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --obsidian: #010103;
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.3);
+            --ai-text: #f8fafc;
+            --panel-bg: rgba(13, 13, 15, 0.7);
+        }
+
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            scrollbar-width: none; /* Firefox */
+        }
+        *::-webkit-scrollbar { display: none; } /* Chrome/Safari */
+
+        body {
+            background-color: var(--obsidian);
+            color: #94a3b8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* --- BACKGROUND LAYER --- */
+        .cosmic-canvas {
+            position: fixed; inset: 0; z-index: -1;
+            background: radial-gradient(circle at 50% 10%, #0a0a20 0%, #010103 100%);
+        }
+        .grid-overlay {
+            position: fixed; inset: 0; z-index: -1;
+            background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), 
+                              linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        /* --- SIDEBAR UPGRADE --- */
+        .sidebar-ultra {
+            width: 320px; height: 100%;
+            background: var(--panel-bg);
+            backdrop-filter: blur(50px);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex; flex-direction: column;
+            z-index: 50;
+        }
+
+        .nav-item {
+            padding: 14px 20px;
+            border-radius: 14px;
+            margin: 4px 16px;
+            display: flex; align-items: center; gap: 12px;
+            font-size: 13px; font-weight: 700;
+            color: #64748b;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.03);
+            color: white;
+        }
+        .nav-item.active {
+            background: rgba(59, 130, 246, 0.1);
+            color: white;
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+
+        /* --- CHAT AREA LOGIC --- */
+        main {
+            flex-grow: 1; height: 100%;
+            display: flex; flex-direction: column;
+            position: relative;
+        }
+
+        #scroll-area {
+            flex-grow: 1; overflow-y: auto;
+            padding: 40px 10% 150px 10%;
+        }
+
+        .word-reveal {
+            display: inline-block; opacity: 0; filter: blur(8px);
+            transform: translateY(4px);
+            animation: reveal 0.4s forwards;
+        }
+        @keyframes reveal { to { opacity: 1; filter: blur(0); transform: translateY(0); } }
+
+        /* --- AI MESSAGE NO FRAME --- */
+        .ai-message-row {
+            margin-bottom: 60px;
+            max-width: 900px;
+        }
+        .ai-content {
+            color: var(--ai-text);
+            font-size: 17px; line-height: 1.8;
+            font-weight: 500;
+        }
+        
+        /* --- FIX: CODE EMBED STYLES --- */
+        .code-container {
+            background: #000000; border: 2px solid rgba(59, 130, 246, 0.4);
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.15);
+            border-radius: 12px; margin: 24px 0; overflow: hidden;
+            position: relative;
+            display: block !important;
+        }
+        .code-header {
+            background: rgba(255,255,255,0.03); padding: 8px 16px;
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .code-lang { font-size: 10px; font-weight: 800; color: #475569; text-transform: uppercase; }
+        .code-btn { font-size: 10px; font-weight: 700; color: #64748b; background: none; border: none; cursor: pointer; }
+        .code-btn:hover { color: white; }
+        .pre-code { padding: 20px; overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 14px; background: #000; color: #e2e8f0; line-height: 1.6; }
+        
+        /* --- FIX: BOLD TEXT FONT SIZE --- */
+        .text-block strong {
+            font-size: 1.3em;
+            color: #ffffff;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            text-shadow: 0 0 15px rgba(255,255,255,0.2);
+            display: inline-block;
+            margin: 2px 0;
+            border-bottom: 1px solid rgba(59, 130, 246, 0.3);
+        }
+        .text-block { margin-bottom: 1rem; white-space: pre-wrap; }
+
+        /* New style for sequential block reveal */
+        .block-reveal {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        /* --- COPILOT INPUT UPGRADE V17 --- */
+        .copilot-wrapper {
+            position: absolute; bottom: 0; left: 0; right: 0;
+            padding: 40px 10%;
+            background: gradient-to-t from-var(--obsidian) to-transparent;
+        }
+
+        .copilot-input-box {
+            background: rgba(18, 18, 22, 0.8);
+            backdrop-filter: blur(30px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            padding: 12px;
+            transition: all 0.4s ease;
+        }
+        .copilot-input-box:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.15);
+            background: rgba(22, 22, 28, 0.95);
+        }
+
+        #cmd-input {
+            width: 100%; background: transparent; border: none; outline: none;
+            color: white; font-size: 16px; font-weight: 500;
+            min-height: 24px; max-height: 250px;
+            padding: 10px; resize: none;
+        }
+
+        .toolbar-icon {
+            color: #475569; padding: 10px; border-radius: 12px;
+            transition: all 0.2s; cursor: pointer;
+        }
+        .toolbar-icon:hover { color: white; background: rgba(255,255,255,0.05); }
+
+        #send-btn {
+            background: #1e293b; color: #475569;
+            width: 42px; height: 42px; border-radius: 12px;
+            display: flex; items-center; justify-center;
+            transition: all 0.3s;
+        }
+        #send-btn.active {
+            background: white; color: black; cursor: pointer;
+        }
+        #send-btn.active:hover { background: var(--accent); color: white; }
+
+        /* --- ACTION BUTTONS (REFRESH, SPEAKER) --- */
+        .ai-action-bar {
+            display: flex; gap: 8px; margin-top: 24px;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .ai-message-row:hover .ai-action-bar { opacity: 1; }
+        
+        .action-chip {
+            padding: 8px 14px; border-radius: 10px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.05);
+            font-size: 10px; font-weight: 800; color: #475569;
+            text-transform: uppercase; letter-spacing: 1px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .action-chip:hover { border-color: var(--accent); color: white; }
+    </style>
+</head>
+<body>
+    <div class="cosmic-canvas"></div>
+    <div class="grid-overlay"></div>
+    <div id="notif-container" class="notification-wrapper"></div>
+
+    <aside class="sidebar-ultra">
+        <div class="p-10">
+            <div class="flex items-center gap-4 mb-14">
+                <div class="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-2xl shadow-blue-500/20">
+                    <i data-lucide="cpu" class="text-white w-7 h-7"></i>
+                </div>
+                <div>
+                    <h1 class="text-white text-xl font-black tracking-tighter leading-none">BINTANG AI</h1>
+                    <span class="text-[9px] font-bold text-blue-500 uppercase tracking-[0.2em] italic">Neural Engine V17</span>
+                </div>
+            </div>
+            
+            <button class="w-full py-4 bg-white/5 border border-white/5 rounded-2xl font-bold text-[10px] text-white uppercase tracking-widest hover:bg-blue-600 transition-all shadow-lg mb-10">
+                + New Workspace
+            </button>
+
+            <nav class="space-y-2">
+                <div class="nav-item active"><i data-lucide="terminal" class="w-4 h-4"></i> Core Terminal</div>
+                <div class="nav-item"><i data-lucide="code-2" class="w-4 h-4"></i> Music Bot Discord</div>
+                <div class="nav-item"><i data-lucide="globe" class="w-4 h-4"></i> Badex Domain</div>
+            </nav>
+        </div>
+
+        <div class="mt-auto p-8 border-t border-white/5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center font-black text-white italic">B</div>
+                <div>
+                    <p class="text-white text-xs font-black italic uppercase">Bintang Dev</p>
+                    <p class="text-[9px] text-gray-500 font-bold uppercase">Professional Tier</p>
+                </div>
+            </div>
+            <i data-lucide="settings" class="w-4 h-4 text-gray-600 cursor-pointer hover:text-white transition-colors"></i>
+        </div>
+    </aside>
+
+    <main>
+        <div id="scroll-area">
+<div id="chat-content" class="max-w-4xl mx-auto space-y-20">
+                <div id="welcome" class="py-20 text-center">
+                    <h2 class="text-7xl font-black text-white tracking-tighter mb-6">Neural OS<span class="text-blue-600">.</span></h2>
+                    <p class="text-gray-500 max-w-md mx-auto text-lg">Platform koding ultra pro dengan integrasi AI kustom Anda.</p>
+                </div>
+                <div id="root"></div>
+            </div>
+
+            <div id="thought-process" class="hidden max-w-4xl mx-auto mt-10">
+                <div class="flex items-center gap-3 text-[11px] font-black text-gray-600 uppercase tracking-widest italic">
+                    <div class="flex gap-1">
+                        <div class="w-1 h-1 bg-blue-500 rounded-full animate-bounce"></div>
+                        <div class="w-1 h-1 bg-blue-500 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                        <div class="w-1 h-1 bg-blue-500 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+                    </div>
+                    Neural Thought Process...
+                </div>
+            </div>
+        </div>
+
+        <div class="copilot-wrapper">
+            <div class="max-w-3xl mx-auto copilot-input-box">
+                <textarea id="cmd-input" rows="1" placeholder=""></textarea>
+                
+                <div class="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
+                    <div class="flex items-center gap-1">
+                        <label class="toolbar-icon"><i data-lucide="paperclip" class="w-5 h-5"></i><input type="file" class="hidden"></label>
+                        <div class="toolbar-icon" id="mic-btn"><i data-lucide="mic" class="w-5 h-5"></i></div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="text-[9px] font-black text-gray-800 uppercase tracking-[0.3em]">Neural Ready</span>
+                        <button id="send-btn" disabled><i data-lucide="arrow-up" class="w-5 h-5"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+<script>
+        // Inisialisasi Ikon Lucide
+
+        lucide.createIcons();
+
+        const input = document.getElementById('cmd-input');
+        const sendBtn = document.getElementById('send-btn');
+        const chatContent = document.getElementById('chat-content');
+        const scrollArea = document.getElementById('scroll-area');
+        const welcome = document.getElementById('welcome');
+        const thought = document.getElementById('thought-process');
+
+        let lastPrompt = "";
+
+        // --- 1. COPILOT PLACEHOLDER ANIMATION LOGIC ---
+        const phrases = [
+            "Halo ada yg bisa di Bantu?",
+            "Silahkan Tulis Di Sini Untuk Bertanya ke BINTANG AI"
+        ];
+        
+        let phraseIdx = 0;
+        let charIdx = 0;
+        let isDeleting = false;
+        let animSpeed = 100;
+
+        function neuralPlaceholder() {
+            const current = phrases[phraseIdx];
+            
+            if (isDeleting) {
+                input.placeholder = current.substring(0, charIdx - 1);
+                charIdx--;
+                animSpeed = 40; // Hapus lebih cepat (backspace style)
+            } else {
+                input.placeholder = current.substring(0, charIdx + 1);
+                charIdx++;
+                animSpeed = 100; // Ngetik natural
+            }
+
+            if (!isDeleting && charIdx === current.length) {
+                isDeleting = true;
+                animSpeed = 2000; // WAIT 2 DETIK (Fitur Wajib)
+            } else if (isDeleting && charIdx === 0) {
+                isDeleting = false;
+                phraseIdx = (phraseIdx + 1) % phrases.length;
+                animSpeed = 500;
+            }
+
+            setTimeout(neuralPlaceholder, animSpeed);
+        }
+        neuralPlaceholder(); // Jalankan Loop Infinite
+
+        // --- 2. SMART INPUT BEHAVIOR ---
+        input.addEventListener('input', function() {
+            // Auto-expand tinggi input
+            this.style.height = 'auto';
+            this.style.height = this.scrollHeight + 'px';
+
+            // Tombol send aktif jika ada teks
+            if (this.value.trim().length > 0) {
+                sendBtn.disabled = false;
+                sendBtn.classList.add('active');
+            } else {
+                sendBtn.disabled = true;
+                sendBtn.classList.remove('active');
+            }
+        });
+
+        // --- 3. CORE CHAT ENGINE ---
+        let globalWordDelay = 0;
+
+        function createAnimatedText(txt) {
+            // Handle Bold first but keep markers
+            const segments = txt.split(/(\*\*.*?\*\*)/g);
+            return segments.map(segment => {
+                const isBold = segment.startsWith('**') && segment.endsWith('**');
+                const content = isBold ? segment.slice(2, -2) : segment;
+                const words = content.split(' ');
+                
+                return words.map(word => {
+                    if(!word) return '';
+                    const span = `<span class="word-reveal" style="animation-delay: ${globalWordDelay++ * 0.04}s">${word}</span>`;
+                    return isBold ? `<strong>${span}</strong>` : span;
+                }).join(' ');
+            }).join(' ');
+        }
+
+        function speak(text) {
+            // Filter out code blocks to avoid speaker reading long characters
+            if (!text) return;
+            const cleanText = text.toString().replace(/```[\s\S]*?```/g, " [Kode Program] ");
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = 'id-ID';
+            utterance.rate = 1.1;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        window.smartRefresh = function(btn) {
+            const row = btn.closest('.ai-message-row');
+            gsap.to(row, { opacity: 0, x: -20, duration: 0.4, onComplete: () => {
+                row.remove();
+                triggerAIResponse(true); // Re-generate
+            }});
+        };
+
+        let messageStorage = {}; // Simpan teks panjang di sini, jangan di HTML
+
+        function showNotify(text, type = 'success') {
+            const container = document.getElementById('notif-container');
+            container.innerHTML = `
+                <div class="notification-line"></div>
+                <div class="notification-content ${type}">
+                    <span>${type === 'success' ? '✅' : '❌'}</span>
+                    <span>${text}</span>
+                </div>
+                <div class="notification-line"></div>
+            `;
+            setTimeout(() => container.innerHTML = '', 3000);
+        }
+
+        function handleCopy(id) {
+            const code = messageStorage[id];
+            navigator.clipboard.writeText(code).then(() => showNotify('Kode disalin!'));
+        }
+
+        function handleDownload(id, lang) {
+            const blob = new Blob([messageStorage[id]], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `script-${Date.now()}.${lang || 'txt'}`;
+            a.click();
+            showNotify('File diunduh!');
+        }
+
+        function createAIResponse(text) {
+            const row = document.createElement('div');
+            row.className = "ai-message-row group";
+            const msgId = 'msg-' + Date.now();
+            messageStorage[msgId] = text;
+            globalWordDelay = 0; // Reset delay for new message
+            
+            const aiContentDiv = document.createElement('div');
+            aiContentDiv.className = "ai-content";
+
+            const parts = text.split(/(```[\s\S]*?```)/g);
+            const blockElements = []; // To store elements for sequential animation
+
+            parts.forEach((part, i) => {
+                const trimmed = part.trim();
+                if (!trimmed) return; // Skip empty parts
+
+                const blockDiv = document.createElement('div');
+                blockDiv.classList.add('block-reveal'); // Add class for initial hidden state
+
+                if (trimmed.startsWith('```')) {
+                    const codeId = `${msgId}-code-${i}`;
+                    const match = trimmed.match(/```([\w-]*)\s*([\s\S]*?)```/);
+                    const lang = match?.[1] || 'txt';
+                    const code = (match?.[2] || '').trim();
+                    messageStorage[codeId] = code;
+
+                    blockDiv.innerHTML = `
+                        <div class="code-container">
+                            <div class="code-header">
+                                <span class="code-lang">${lang}</span>
+                                <div class="code-actions">
+                                    <button class="code-btn" onclick="handleCopy('${codeId}')">COPY</button>
+                                    <button class="code-btn" onclick="handleDownload('${codeId}', '${lang}')">SAVE</button>
+                                </div>
+                            </div>
+                            <pre class="pre-code"><code>${code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>
+                        </div>`;
+                } else {
+                    blockDiv.classList.add('text-block'); // Add text-block class for styling
+                    blockDiv.innerHTML = createAnimatedText(part);
+                }
+                aiContentDiv.appendChild(blockDiv);
+                blockElements.push(blockDiv);
+            });
+
+            row.innerHTML = `
+                <div class="flex items-center gap-2 mb-4">
+                    <div class="w-5 h-5 bg-blue-600 rounded flex items-center justify-center"><i data-lucide="sparkles" class="w-3 h-3 text-white"></i></div>
+                    <span class="text-[10px] font-black text-gray-700 uppercase tracking-widest italic">Bintang Neural Output</span>
+                </div>`;
+            row.appendChild(aiContentDiv); // Append the content div
+            
+            // Append action bar
+            const actionBarDiv = document.createElement('div');
+            actionBarDiv.className = "ai-action-bar";
+            actionBarDiv.innerHTML = `
+                    <button class="action-chip" onclick="smartRefresh(this)"><i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh</button>
+                    <button class="action-chip" onclick="speak(messageStorage['${msgId}'])"><i data-lucide="volume-2" class="w-3 h-3"></i> Speaker</button>
+                `;
+            row.appendChild(actionBarDiv);
+            
+            chatContent.appendChild(row);
+            lucide.createIcons();
+
+            // GSAP Timeline for sequential block reveal
+            const tl = gsap.timeline({
+                onComplete: () => {
+                    // After all blocks are revealed, then speak
+                    speak(messageStorage[msgId]);
+                    gsap.to(scrollArea, { duration: 0.8, scrollTo: "max", ease: "power2.out" });
+                }
+            });
+
+            blockElements.forEach((block, index) => {
+                // Staggered reveal: first block after a small delay, subsequent blocks slightly overlapping
+                tl.to(block, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, index === 0 ? "+=0.2" : "-=0.2");
+            });
+            
+            // Initial scroll to show the new message container, before animation starts
+            gsap.to(scrollArea, { duration: 0.5, scrollTo: "max", ease: "power1.out" });
+        }
+
+        async function triggerAIResponse(isRefresh = false) {
+            thought.classList.remove('hidden');
+            gsap.to(scrollArea, { duration: 0.5, scrollTo: "max" });
+
+            try {
+                const val = (lastPrompt || input.value || '').trim();
+                const mode = 'smart';
+                const provider = 'auto';
+
+                // Panggil sistem AI backend (React app juga pakai endpoint ini,
+                // jadi biar konsisten, HTML UI ini juga ikut backend.)
+                const resp = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode, provider, task: val })
+                });
+
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data?.error || 'Request failed');
+
+                const response = isRefresh
+                    ? (data.output || '')
+                    : (data.output || '');
+
+                thought.classList.add('hidden');
+                createAIResponse(response, isRefresh);
+            } catch (e) {
+                thought.classList.add('hidden');
+                createAIResponse(`❌ ${String(e?.message || e)}`);
+            }
+        }
+
+
+        async function handleSend() {
+            const val = input.value.trim();
+            if(!val) return;
+            lastPrompt = val;
+
+            welcome.classList.add('hidden');
+            
+            // User Bubble
+            const uDiv = document.createElement('div');
+            uDiv.className = "w-full flex justify-end mb-12";
+            uDiv.innerHTML = `<div class="bg-white/5 border border-white/10 px-6 py-4 rounded-[20px_20px_4px_20px] text-white font-semibold max-w-[80%] shadow-2xl">
+                ${val.substring(0, 800)}${val.length > 800 ? '...' : ''}
+            </div>`;
+            chatContent.appendChild(uDiv);
+
+            input.value = "";
+            input.style.height = "auto";
+            sendBtn.disabled = true;
+            sendBtn.classList.remove('active');
+
+            triggerAIResponse();
+        }
+
+        sendBtn.addEventListener('click', handleSend);
+        input.addEventListener('keydown', (e) => { 
+            if(e.key === 'Enter' && !e.shiftKey) { 
+                e.preventDefault(); 
+                handleSend(); 
+            } 
+        });
+
+    </script>
+</body>
+</html>
